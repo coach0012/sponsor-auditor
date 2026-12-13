@@ -230,6 +230,8 @@ const willing = WILLPAY.decodeFunctionResult('willPay', ret)[0];   // must be tr
 
 A preview isn't binding. Only the decision at execution counts, and another transaction in the same block can use up a tight budget first.
 
+If a third-party sponsor prices its allowance from `block.basefee` rather than `ctx.maxFeePerGas` (for example, the public `FaucetSponsor` reserves `ctx.gasLimit × min(ctx.maxFeePerGas, block.basefee + ctx.effectivePriorityFeePerGas)`), pass a non-zero `gasPrice` on `eth_call` (`baseFee + min(tip, maxFee - baseFee)`). Standard EVM RPC nodes set `BASEFEE = 0` on unpriced `eth_call` requests (`NoBaseFee`), which makes a `BASEFEE`-priced `willPay` look free when `tip == 0`. For a near-zero-balance sender, pass a balance state override (`{ [sender.address]: { balance: '0xde0b6b3a7640000' } }`) as the third `eth_call` parameter so the node doesn't reject the priced call before `willPay` runs.
+
 **2. Will the transaction itself succeed?** The call objects for `eth_call`, `eth_estimateGas`, `eth_createAccessList` and `debug_traceCall` accept `payer` and `payerData`:
 
 ```json

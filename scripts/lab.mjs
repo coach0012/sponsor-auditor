@@ -477,7 +477,7 @@ async function cmdWarmup(config, flags) {
         `how are Sender balance, FaucetSponsor daily quota, and SponsorRegistry pool debited?`,
       [1, 2, 3],
       2,
-      'Sender pays 0 PROS; FaucetSponsor.willPay deducts upfront gasLimit*maxFee from your daily quota, while SponsorRegistry settles actual gasUsed*effectiveGasPrice.',
+      'Sender pays 0 PROS; FaucetSponsor.willPay deducts upfront gasLimit*effectiveGasPrice from your daily quota (whereas strict policies like ChallengeSponsor reserve gasLimit*maxFeePerGas), while SponsorRegistry settles actual gasUsed*effectiveGasPrice.',
       Boolean(flags.ci)
     );
 
@@ -500,13 +500,26 @@ async function cmdWarmup(config, flags) {
       const file = await saveLocalReport('warmup', { steps: [happyStep] });
       throw new Error(`Warmup success was not confirmed. Inspect the report before retrying: ${file}`);
     }
-    const liveGasPrice = BigInt(await rpc.call('eth_gasPrice', []));
-    const overQuotaGasLimit = ethers.parseEther('0.015') / (liveGasPrice > 0n ? liveGasPrice : 1_000_000_000n);
+    const [latestBlock, liveGasPriceHex] = await Promise.all([
+      rpc.call('eth_getBlockByNumber', ['latest', false]),
+      rpc.call('eth_gasPrice', []),
+    ]);
+    const liveGasPrice = BigInt(liveGasPriceHex);
+    const baseFee = latestBlock?.baseFeePerGas ? BigInt(latestBlock.baseFeePerGas) : liveGasPrice;
+    const tip = ethers.parseUnits(String(config.gas.defaultTipGwei || 0), 'gwei');
+    const configuredMaxFee = ethers.parseUnits(String(config.gas.defaultMaxFeeGwei || 1), 'gwei');
+    const floorFee = liveGasPrice > baseFee + tip ? liveGasPrice : baseFee + tip;
+    const maxFee = configuredMaxFee >= floorFee ? configuredMaxFee : floorFee;
+    // FaucetSponsor reserves gasLimit * min(maxFeePerGas, block.basefee + effectivePriorityFeePerGas).
+    const effectivePrice = maxFee < baseFee + tip ? maxFee : baseFee + tip;
+    const rawOverQuotaGas =
+      ethers.parseEther('0.015') / (effectivePrice > 0n ? effectivePrice : 1_000_000_000n);
+    const overQuotaGasLimit = rawOverQuotaGas > 19_000_000n ? 19_000_000n : rawOverQuotaGas;
 
     await askPrediction(
       `[Warmup 2/2 — Intentional Sponsor Rejection]\n` +
-        `Next we craft a 0x53 tx requesting gasLimit = ${overQuotaGasLimit} (~0.015 PROS upfront),\n` +
-        `which exceeds FaucetSponsor's 0.01 PROS/day allowance while staying well under block gas limit. What happens?`,
+        `Next we craft a 0x53 tx requesting gasLimit = ${overQuotaGasLimit} (~0.015 PROS at the current effective gas price),\n` +
+        `which exceeds FaucetSponsor's 0.01 PROS/day allowance while staying under the 20M frame cap. What happens?`,
       [1, 2],
       1,
       'FaucetSponsor.willPay rejects the over-quota upfront budget, declining sponsorship. If included, the failed transaction can charge the sender.',
