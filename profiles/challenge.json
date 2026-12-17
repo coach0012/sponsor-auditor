@@ -1,0 +1,12 @@
+{
+  "name": "ChallengeSponsor",
+  "sponsor": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+  "target": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+  "wrongTarget": "0x6971878d08a820dcd2ac83a879752788ade4f6c5",
+  "abi": ["function run(uint256)", "function ping()"],
+  "okCall": ["run", [1]],
+  "revertCall": ["run", [0]],
+  "wrongCall": ["ping", []],
+  "gasCap": 300000,
+  "probeGasLimit": 60000
+}

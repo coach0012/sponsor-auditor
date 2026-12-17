@@ -22,7 +22,10 @@
     "challenge:01": "node challenges/01-identity-and-call-isolation.mjs",
     "challenge:02": "node challenges/02-revert-and-ledger-forensics.mjs",
     "challenge:03": "node challenges/03-bonus-concurrency-race.mjs",
-    "test:contracts": "forge test"
+    "test:contracts": "forge test",
+    "audit": "node audit/audit.mjs",
+    "audit:live": "node audit/audit.mjs --broadcast",
+    "test:auditor": "node --test test/auditor.judge.test.mjs"
   },
   "dependencies": {
     "ethers": "6.17.0"
